@@ -1,0 +1,57 @@
+plugins { id 'com.android.application' }
+
+def releaseStore = System.getenv('FILTRO_STORE_FILE')
+def releasePassword = System.getenv('FILTRO_STORE_PASSWORD')
+
+android {
+    namespace 'local.filtro.llamadas'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'local.filtro.llamadas'
+        minSdk 34
+        targetSdk 36
+        versionCode 13
+        versionName '1.6.2'
+        ndk { abiFilters((project.findProperty('abis') ?: 'arm64-v8a').split(',')) }
+    }
+    signingConfigs {
+        if (releaseStore && releasePassword) {
+            release {
+                storeFile file(releaseStore)
+                storeType 'PKCS12'
+                storePassword releasePassword
+                keyAlias System.getenv('FILTRO_KEY_ALIAS') ?: 'filtro'
+                keyPassword releasePassword
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (releaseStore && releasePassword) signingConfig signingConfigs.release
+        }
+    }
+    buildFeatures { aidl true }
+    sourceSets.main.java.srcDir 'src/adb/java'
+    sourceSets.test.resources.srcDir 'src/main/assets'
+    testOptions { unitTests.returnDefaultValues = true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+tasks.withType(Test).configureEach {
+    systemProperty 'test.android.sdk', androidComponents.sdkComponents.sdkDirectory.get().asFile.absolutePath
+}
+dependencies {
+    implementation 'org.conscrypt:conscrypt-android:2.10.0'
+    compileOnly 'androidx.annotation:annotation:1.9.1'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    testImplementation 'androidx.annotation:annotation:1.9.1'
+    testImplementation 'org.conscrypt:conscrypt-openjdk-uber:2.5.2'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
+}

@@ -1,0 +1,22 @@
+Llama llama
+Copyright 2026 Opters
+https://opters.com.mx
+
+Este producto incluye software desarrollado por Opters (https://opters.com.mx).
+Si repartes esta app o una versión tuya, conserva este archivo.
+
+El nombre "Llama llama", el nombre "Opters" y el búho son marcas e imagen de Opters.
+La licencia Apache 2.0 cubre el código; no da permiso para usar esas marcas en otra app
+(sección 6 de la licencia), salvo para decir de dónde viene.
+
+Incluye código y recursos de terceros, cada uno con su licencia:
+
+- phone-receptionist, Copyright (c) 2026 Jiexian Phone Receptionist Contributors. Licencia MIT.
+  https://github.com/ZhizhenS/phone-receptionist
+- OpenLine, Copyright (c) 2026 Manohar-k-Reddy and OpenLine contributors. Licencia MIT.
+- libadb-android, de Muntashir Al-Islam, con cambios de JemRec y de Opters. Licencia Apache 2.0.
+- spake2-java, de Muntashir Al-Islam. Licencia LGPL 3.0.
+- Conscrypt y OkHttp. Licencia Apache 2.0.
+- Tipografías Unbounded, Instrument Sans y Besley. SIL Open Font License 1.1.
+
+Los textos completos están en app/src/main/assets/licencias.

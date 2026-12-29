@@ -1,0 +1,46 @@
+<resources>
+    <!--
+      0.5.0: a fixed, self-consistent light palette. The phone runs the system in night mode,
+      so every colour that a framework widget might otherwise pull from a day/night-aware parent
+      is pinned here, and force-dark is disabled so HyperOS never inverts the screen.
+    -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/instrument_regular</item>
+        <item name="android:colorPrimary">#1488BD</item>
+        <item name="android:colorPrimaryDark">#FFFFFF</item>
+        <item name="android:colorAccent">#1488BD</item>
+        <item name="android:colorControlNormal">#4A545F</item>
+        <item name="android:colorControlActivated">#1488BD</item>
+        <item name="android:colorControlHighlight">#1F14181D</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:textColorPrimary">#14181D</item>
+        <item name="android:textColorSecondary">#4A545F</item>
+        <item name="android:textColorTertiary">#4A545F</item>
+        <item name="android:textColorPrimaryInverse">#FFFFFF</item>
+        <item name="android:textColorHint">#7D8B94</item>
+        <item name="android:textColorHighlight">#6629ABE2</item>
+        <item name="android:textColorLink">#1488BD</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:isLightTheme">true</item>
+        <item name="android:windowSoftInputMode">adjustResize|stateHidden</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+    </style>
+
+    <style name="AppDialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#1488BD</item>
+        <item name="android:colorPrimary">#1488BD</item>
+        <item name="android:colorControlActivated">#1488BD</item>
+        <item name="android:textColorPrimary">#14181D</item>
+        <item name="android:textColorSecondary">#4A545F</item>
+        <item name="android:textColorHint">#7D8B94</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:isLightTheme">true</item>
+    </style>
+</resources>

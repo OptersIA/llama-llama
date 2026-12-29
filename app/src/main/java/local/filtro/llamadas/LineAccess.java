@@ -1,0 +1,187 @@
+package local.filtro.llamadas;
+
+import android.app.AppOpsManager;
+import android.content.*;
+import android.os.*;
+import java.util.ArrayList;
+
+final class LineAccess {
+    interface Listener { void changed(); }
+    static final Handler main=new Handler(Looper.getMainLooper());
+    private static final ArrayList<Listener> listeners=new ArrayList<>();
+    static volatile ILineAudio line;
+    static String status="Buscando el audio de llamadas";
+    /** Why the helper that answered could not be used; {@link AdbLink} waits on it from its own thread. */
+    static volatile String attachError="";
+    private static boolean initialized,knocking,restoring;
+    private static IBinder attached;
+    private static IBinder.DeathRecipient death;
+    private static final BindingState state=new BindingState();
+    private static final java.util.concurrent.ExecutorService ipcWorker=worker("line-ipc"),linkWorker=worker("line-link");
+    private static java.util.concurrent.ExecutorService worker(String name){
+        return java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,name);t.setDaemon(true);return t;});
+    }
+    static final class BindingState {
+        long generation;
+        private IBinder binder;
+        long advance(IBinder current){binder=current;return ++generation;}
+        boolean current(long ticket,IBinder expected){return generation==ticket && binder==expected;}
+    }
+    static boolean alive(){
+        return currentBinder()!=null;
+    }
+    static ILineAudio currentBinder(){
+        ILineAudio snapshot=line;
+        try{return snapshot!=null && snapshot.asBinder().isBinderAlive()?snapshot:null;}
+        catch(RuntimeException e){return null;}
+    }
+    private static Context app;
+    static void watch(Listener listener){listeners.add(listener);}
+    static void unwatch(Listener listener){listeners.remove(listener);}
+    static void refresh(){for(Listener l:new ArrayList<>(listeners))l.changed();}
+    @SuppressWarnings("deprecation") // The three-argument unsafeCheckOpNoThrow also supports Android 14. 
+    static boolean telecomAllowed() {
+        return app.getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow("android:manage_ongoing_calls",
+                android.os.Process.myUid(),app.getPackageName())==AppOpsManager.MODE_ALLOWED;
+    }
+    static void init(Context context) {
+        if(initialized)return;
+        initialized=true;app=context.getApplicationContext();
+        status=idleStatus();
+    }
+    private static String idleStatus(){
+        return new Config(app).linked()?"Buscando el audio de llamadas":"Tu teléfono todavía no reconoce a la app";
+    }
+    /** Asks the running helper for the line. Never touches wireless debugging, so it is safe while a call rings. */
+    static void connect(){connect(()->{});}
+    static void connect(Runnable nobody){
+        if(line!=null || attached!=null || knocking)return;
+        knocking=true;
+        linkWorker.execute(()->{
+            boolean there=AdbLink.knock();
+            main.post(()->{
+                knocking=false;
+                if(line!=null || attached!=null || there)return;
+                if(!restoring){status=new Config(app).linked()?"Hay que reconectar con tu teléfono":idleStatus();refresh();}
+                nobody.run();
+            });
+        });
+    }
+    /** For when the user has the app open: looks for the helper and, if the phone already knows this app, starts it again. */
+    static void resume(){
+        connect(()->{if(new Config(app).linked() && (AdbLink.canSwitch(app) || AdbLink.wirelessOn(app)))restore(why->{});});
+    }
+    /** Starts the helper through wireless debugging. The answer is empty when the line is ready. */
+    static void restore(java.util.function.Consumer<String> done){
+        if(restoring)return;
+        restoring=true;status="Reconectando con tu teléfono…";refresh();
+        linkWorker.execute(()->{
+            String problem=AdbLink.restore(app);
+            main.post(()->{restored(problem);done.accept(problem);});
+        });
+    }
+    static void restored(String problem){
+        restoring=false;
+        if(line==null && !problem.isEmpty())status=problem;
+        if(AdbLink.NOT_PAIRED.equals(problem))new Config(app).linked(false);
+        refresh();
+    }
+    static boolean restoring(){return restoring;}
+    /** Ends the helper and stops bringing it back. */
+    static void disconnect(){
+        new Config(app).linked(false);
+        RelinkJob.cancel(app);
+        ILineAudio old=line;
+        lost("Desconectada de tu teléfono");
+        if(old!=null)ipcWorker.execute(()->{try{old.destroy();}catch(RemoteException | RuntimeException ended){}});
+    }
+    private static void lost(String why){
+        line=null;unlinkDeath();state.advance(null);attached=null;
+        status=why;refresh();
+    }
+    private static void unlinkDeath(){
+        if(death==null)return;
+        try{state.binder.unlinkToDeath(death,0);}
+        catch(java.util.NoSuchElementException ignored){}
+        death=null;
+    }
+    /** The helper hands over its line here, on the main thread. */
+    static void attach(IBinder binder){
+        if(attached==binder && (line!=null || death!=null))return;
+        if(attached!=null)lost("Conectando el audio de llamadas");
+        if(!binder.isBinderAlive())return;
+        attached=binder;attachError="";
+        long ticket=state.advance(binder);
+        ILineAudio helper=ILineAudio.Stub.asInterface(binder);
+        death=()->main.post(()->{
+            if(!state.current(ticket,binder))return;
+            lost("Se desconectó el audio de llamadas");
+            if(new Config(app).linked())RelinkJob.schedule(app);
+        });
+        try{binder.linkToDeath(death,0);}catch(RemoteException dead){death=null;lost("Se desconectó el audio de llamadas");return;}
+        status="Conectando el audio de llamadas";refresh();
+        new Thread(()->{
+            String result;
+            boolean usable=false;
+            try{
+                String error=telecomAllowed()?"":helper.grantCallAccess();
+                boolean busyCall=PhoneService.hasActiveCall();
+                result=error.isEmpty()?(busyCall?"Audio de llamadas listo":helper.capability()):error;
+                usable=error.isEmpty() && telecomAllowed() && !result.startsWith(AudioUserService.UNAVAILABLE);
+            }catch(RemoteException | RuntimeException e){result="No se pudo conectar el audio de llamadas";}
+            final String message=result;
+            final boolean allowed=usable;
+            main.post(()->{
+                if(!state.current(ticket,binder))return;
+                if(!allowed || !binder.isBinderAlive()){lost(message);attachError=message;return;}
+                line=helper;status=message;
+                RelinkJob.done(app);refresh();
+            });
+        },"line-permission").start();
+    }
+    static void oneTapSetup(Context context,java.util.function.Consumer<String> done){
+        new Thread(()->{
+            String msg;
+            ILineAudio snapshot=currentBinder();
+            if(snapshot!=null){
+                try{msg="Permisos: "+snapshot.setupSystemPermissions();}
+                catch(RemoteException | RuntimeException e){msg="No se pudieron dar los permisos; inténtalo otra vez";}
+            }else{
+                msg="Primero vincula la app con tu teléfono";
+            }
+            final String out=msg;
+            main.post(()->{refresh();done.accept(out);});
+        },"one-tap-setup").start();
+    }
+    static void runDiagnostics(java.util.function.Consumer<String> done){
+        new Thread(()->{
+            String info;
+            ILineAudio snapshot=currentBinder();
+            if(snapshot!=null){
+                try{info=snapshot.deviceDiagnostics();}
+                catch(RemoteException | RuntimeException e){info="No se pudo leer el diagnóstico";}
+            }else{
+                String soc=android.os.Build.VERSION.SDK_INT>=31 && android.os.Build.SOC_MODEL!=null
+                        ?android.os.Build.SOC_MODEL:android.os.Build.HARDWARE;
+                info="Teléfono: "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL
+                        +"\nSistema: Android "+android.os.Build.VERSION.RELEASE+" (SDK "+android.os.Build.VERSION.SDK_INT+")"
+                        +"\nProcesador: "+soc
+                        +"\nVincula la app con tu teléfono para revisar el audio de llamadas.";
+            }
+            final String out=info;
+            main.post(()->done.accept(out));
+        },"line-diagnostics").start();
+    }
+    /** Asks the shell helper to start {@link ListenService}; recognition is retried until it is up. */
+    static void startListening(){
+        ILineAudio snapshot=currentBinder();
+        if(snapshot==null)return;
+        ipcWorker.execute(()->{
+            try{
+                String error=snapshot.startListening();
+                if(!error.isEmpty())android.util.Log.w("ReceptionistAudio",error);
+            }catch(RemoteException | RuntimeException e){android.util.Log.w("ReceptionistAudio","listen service",e);}
+        });
+    }
+    private LineAccess(){}
+}
