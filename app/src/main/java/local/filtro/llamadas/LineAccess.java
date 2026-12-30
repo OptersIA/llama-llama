@@ -49,6 +49,7 @@ final class LineAccess {
         if(initialized)return;
         initialized=true;app=context.getApplicationContext();
         status=idleStatus();
+        NewVersionJob.schedule(app); // Whatever starts the app comes through here, a call included.
     }
     private static String idleStatus(){
         return new Config(app).linked()?"Buscando el audio de llamadas":"Tu teléfono todavía no reconoce a la app";

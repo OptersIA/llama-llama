@@ -27,7 +27,7 @@ public final class Helper {
     private static byte[] signer;
     private static long installed;
     private static int missing;
-    private static IBinder client;
+    private static volatile IBinder client;
     private static IBinder.DeathRecipient clientDeath;
     private Helper(){}
 
@@ -48,7 +48,7 @@ public final class Helper {
             daemon("knock",()->answer(door));
             daemon("care",Helper::care);
             say("ready",null);
-            announce();
+            daemon("greet",Helper::greet);
             Looper.loop();
         }catch(Throwable t){say("ended",t);}
         System.exit(1);
@@ -80,6 +80,21 @@ public final class Helper {
             catch(IOException e){say("knock",e);SystemClock.sleep(1000);continue;}
             try{announce();}catch(Throwable t){say("announce",t);}
             SystemClock.sleep(200);
+        }
+    }
+
+    /** Right after an update the phone may not let the app start. It gets some more tries; then the line waits for its knock. */
+    private static void greet(){
+        for(int i=0;client==null;i++){
+            try{announce();return;}
+            catch(Throwable t){
+                say("announce",t);
+                if(i==5){
+                    if(!(t instanceof IllegalStateException))System.exit(1); // Not about the app: it would never work.
+                    return;
+                }
+            }
+            SystemClock.sleep(60_000);
         }
     }
 

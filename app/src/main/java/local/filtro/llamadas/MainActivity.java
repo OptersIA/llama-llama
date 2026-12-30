@@ -21,7 +21,7 @@ public final class MainActivity extends Screen {
     private TextView engineBadge,headline,pitch,speechStatusText,lineStatus,armNote;
     private TextView callBadge,callText,captionsEmpty;
     private Step permissions,grant,keyButton,overlayGrant;
-    private Button unlink,hero,arm,manual,rejectBtn,answerSelf,take,rejectLive,mic,sendGuide;
+    private Button unlink,hero,update,arm,manual,rejectBtn,answerSelf,take,rejectLive,mic,sendGuide;
     private LinearLayout tools,historyBox,permissionBox,callCard,ringRow,actionRow,coaching,captionBox,history;
     private String renderedCallId="",setupNotice="";
     private CaptionScroll captionScroll;
@@ -32,7 +32,7 @@ public final class MainActivity extends Screen {
     private String historyKey="",callState="",captionsShown="";
     private Boolean micOpen,armShown;
     private TextView toolsTitle,permissionNote;
-    private boolean toolsOpen,resumed,speechTried;
+    private boolean toolsOpen,resumed,speechTried,updateTouched;
     private final LineAccess.Listener updates=this::render;
     private final Runnable expiry=this::render;
 
@@ -45,6 +45,12 @@ public final class MainActivity extends Screen {
         buildHistory();
         buildTools();
         buildMaker();
+        if(b==null)arrive(getIntent());
+    }
+    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);arrive(i);}
+    /** From the notice about a new version, what to do comes up at once; not again when the app is reopened from the recent ones. */
+    private void arrive(Intent i){
+        updateTouched=i.getBooleanExtra(NewVersionJob.TOUCHED,false) && (i.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)==0;
     }
 
     /** Blue cover: what the filter is doing right now, the one thing to do next, and the owl. */
@@ -83,13 +89,31 @@ public final class MainActivity extends Screen {
         foot.setClipChildren(true);foot.addView(owl,ol);
         hero=ui.button("",Tone.PRIMARY,()->{});
         FrameLayout.LayoutParams bl=new FrameLayout.LayoutParams(-2,-2,Gravity.START|Gravity.TOP);bl.topMargin=dp(28);foot.addView(hero,bl);
+        // Beside the owl, in a place that is always there: nothing moves under the finger when it shows up.
+        update=link("Hay versión nueva",this::offerUpdate);update.setVisibility(View.GONE);
+        FrameLayout.LayoutParams ul=new FrameLayout.LayoutParams(-2,-2,Gravity.START|Gravity.BOTTOM);
+        ul.rightMargin=dp(164);ul.bottomMargin=dp(14);foot.addView(update,ul);
+    }
+    private Button link(LinearLayout parent,String title,Runnable action){
+        Button b=link(title,action);parent.addView(b,new LinearLayout.LayoutParams(-2,-2));return b;
     }
     /** Plain underlined action, for everything that is not the main thing to do. */
-    private Button link(LinearLayout parent,String title,Runnable action){
+    private Button link(String title,Runnable action){
         Button b=ui.small(title,Tone.GHOST,action);b.setTextColor(INK);b.setTextSize(16.5f);
         b.setPaintFlags(b.getPaintFlags()|android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         b.setPadding(0,dp(8),0,dp(8));b.setGravity(Gravity.CENTER_VERTICAL);
-        parent.addView(b,new LinearLayout.LayoutParams(-2,-2));return b;
+        return b;
+    }
+    private void offerUpdate(){
+        NewVersion.Release latest=NewVersion.offered(this);
+        if(latest==null)return;
+        new android.app.AlertDialog.Builder(this).setTitle("Ya salió la "+latest.name())
+                .setMessage("Se descarga en tu navegador. Cuando termine, abre el archivo y toca «Actualizar». No pierdes nada de lo que ya tienes.")
+                .setPositiveButton("Descargar",(d,w)->browse(latest.file())).setNegativeButton("Ahora no",null).show();
+    }
+    private void browse(String page){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(page)));}
+        catch(RuntimeException noBrowser){message(page);}
     }
 
     private void buildCallCard(){
@@ -247,7 +271,7 @@ public final class MainActivity extends Screen {
         link(row,"Volver a dar los permisos",this::grantAll);
         unlink=link(row,"Desconectar de tu teléfono",this::disconnect);
         link(row,"Ver diagnóstico",()->LineAccess.runDiagnostics(info->{
-            if(!isDestroyed())new android.app.AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage("Llama llama "+appVersion()+"\n"+info+"\nSin sonar: "+silence()+"\nDepuración: "+debugging()+"\n\nÚltimas llamadas\n"+CallTrail.read(this)).setPositiveButton("Cerrar",null).show();
+            if(!isDestroyed())new android.app.AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(version()+"\n"+info+"\nSin sonar: "+silence()+"\nDepuración: "+debugging()+"\n\nÚltimas llamadas\n"+CallTrail.read(this)).setPositiveButton("Cerrar",null).show();
         }));
     }
 
@@ -273,10 +297,7 @@ public final class MainActivity extends Screen {
         TextView site=text("opters.com.mx",15,BLUE_DARK,true);site.setGravity(Gravity.CENTER);site.setPadding(0,dp(4),0,0);
         sign.addView(by);sign.addView(site);
         sign.setBackground(pressable(round(PAGE,12,0),12,0x2229ABE2));
-        sign.setOnClickListener(v->{
-            try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(MAKER_SITE)));}
-            catch(RuntimeException noBrowser){message(MAKER_SITE);}
-        });
+        sign.setOnClickListener(v->browse(MAKER_SITE));
         box.addView(sign,new LinearLayout.LayoutParams(-2,-2));body.addView(box,wide());
     }
 
@@ -308,7 +329,9 @@ public final class MainActivity extends Screen {
     // The call overlay is the single in-call surface whenever it is showing; the home card only fills in without it.
     @Override protected void onResume(){super.onResume();resumed=true;LineAccess.ownerBack();render();}
     @Override protected void onPause(){resumed=false;super.onPause();}
-    @Override protected void onStart(){super.onStart();LineAccess.watch(updates);LineAccess.resume();if(config.speechReady())Phrases.prepare(this,Phrases.all(config.greeting()),why->{});historyKey="";
+    @Override protected void onStart(){super.onStart();LineAccess.watch(updates);LineAccess.resume();
+        NewVersion.look(this,20,answered->{if(!isDestroyed())render();});
+        if(config.speechReady())Phrases.prepare(this,Phrases.all(config.greeting()),why->{});historyKey="";
         // "Only this time" lapses on its own and would leave the filter off without a word.
         if(!Config.GEMINI.equals(config.engine()) && !config.model(Config.LOCAL).isEmpty() && !Config.microphoneAllowed(this))
             strip(speechStatusText,"Android quitó el permiso de micrófono. Toca «Dar permisos» y elige «Mientras la app está en uso», no «Solo esta vez».");
@@ -368,6 +391,12 @@ public final class MainActivity extends Screen {
 
         PhoneService service=PhoneService.current;
         boolean ringing=service!=null && service.ringing(),running=service!=null && service.running();
+        NewVersion.Release latest=ringing || running?null:NewVersion.offered(this);
+        update.setVisibility(latest==null?View.GONE:View.VISIBLE);
+        if(resumed){
+            if(latest!=null){NewVersionJob.seen(this,latest);if(updateTouched)offerUpdate();}
+            updateTouched=false;
+        }
         String phase=service==null?"":service.phase();
         boolean live=!phase.isEmpty();
         if(phase.isEmpty())phase=PhoneService.lastStatus;
@@ -441,9 +470,9 @@ public final class MainActivity extends Screen {
         if(follow)captionScroll.toBottom();
     }
 
-    private String appVersion(){
-        try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
-        catch(android.content.pm.PackageManager.NameNotFoundException impossible){return "";}
+    private String version(){
+        NewVersion.Release latest=NewVersion.offered(this);
+        return "Llama llama "+NewVersion.installed(this)+(latest==null?"":" (ya salió la "+latest.name()+")");
     }
     private void listHistory(){
         history.removeAllViews();

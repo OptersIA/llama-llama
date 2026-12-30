@@ -46,6 +46,7 @@ En nuestro equipo no venía, por eso la desarrollamos.
 - **Tu micrófono queda apagado** hasta que tocas "Contestar yo".
 - **Si no decides,** se despide, cuelga y anota lo que dijo.
 - **Puede no sonar.** En Ajustes, "Cuánto suena antes" → "Nada": los desconocidos ya no suenan y tu teléfono vibra una sola vez cuando la persona dice quién es.
+- **Avisa cuando hay versión nueva:** una sola notificación por versión, sin sonido ni vibración.
 - **No usa IA.** Puedes activar Gemini para que converse con quien llama, con tu propia clave. Es opcional.
 
 | Al entrar una llamada | Ajustes | Primera vez |
@@ -80,6 +81,8 @@ Lo que **no** se ha probado:
    - **Probar voz a texto:** empieza sola.
 3. Pide a alguien que no tengas guardado que te llame.
 
+Para actualizar, instala la versión nueva encima. No pierdes nada.
+
 Si reinicias el teléfono, se reconecta sola en una red Wi-Fi con "Permitir siempre en esta red". En otra red te avisa y se reconecta cuando tocas **Reconectar**. Mientras tanto, las llamadas suenan normal.
 
 No está en Play Store: Android no da a las apps comunes el audio de las llamadas, y la forma de conseguirlo no encaja en las reglas de la tienda. Descárgala solo de este repositorio.
@@ -95,6 +98,7 @@ No está en Play Store: Android no da a las apps comunes el audio de las llamada
 ## Privacidad
 
 - Opters no recibe nada: no hay cuentas, servidores propios, anuncios ni estadísticas.
+- Una vez al día, la app pregunta a GitHub cuál es la última versión. No manda nada de tu teléfono ni de tus llamadas; GitHub solo ve tu dirección IP, como cualquier página.
 - Lo que dijo cada persona se guarda solo en tu teléfono y lo puedes borrar.
 - Grabar las llamadas viene apagado.
 - El texto lo escribe el reconocedor de voz de tu teléfono. Según el equipo, puede usar internet; Ajustes lo indica.

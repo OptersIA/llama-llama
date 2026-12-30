@@ -44,7 +44,8 @@ public final class PairActivity extends Screen {
             if(!developer){
                 title.setText(ui.marked("Primero,\n*7 toques*",BLUE));
                 why.setText("Parte 1 de 2. Android esconde los ajustes que necesitamos y así se abren.");
-                step("Toca *Abrir ajustes* y busca *"+(xiaomi?"Versión del SO":"Número de compilación")+"*.");
+                String inside=numberInside(android.os.Build.MANUFACTURER);
+                step("Toca *Abrir ajustes* y busca *"+(xiaomi?"Versión del SO":"Número de compilación")+"*."+(inside.isEmpty()?"":" Si no lo ves, entra a *"+inside+"*."));
                 step("Tócalo *7 veces* seguidas y vuelve aquí.");
             }else{
                 title.setText(ui.marked("Ahora,\n*el código*",BLUE));
@@ -57,6 +58,14 @@ public final class PairActivity extends Screen {
         }
         strip(state,new Config(this).linked() || LineAccess.restoring()?LineAccess.status
                 :developer && !wifi()?"Conéctate a una red Wi-Fi antes de seguir.":"");
+    }
+    /** The button opens "About phone"; these makers keep the build number one page further in. */
+    static String numberInside(String maker){
+        return switch(maker==null?"":maker.toLowerCase(java.util.Locale.ROOT)){
+            case "motorola"->"Identificadores del dispositivo";
+            case "samsung"->"Información de software";
+            default->"";
+        };
     }
     private void step(String words){
         int n=steps.getChildCount();
