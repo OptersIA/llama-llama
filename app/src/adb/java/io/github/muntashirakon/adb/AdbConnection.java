@@ -607,7 +607,8 @@ public class AdbConnection implements Closeable {
         // Wait for the connection thread to die
         mConnectionThread.interrupt();
         try {
-            mConnectionThread.join();
+            // PATCHED (Llama llama, 1.6.3): not forever, since whoever closes may be the one that keeps time for the others.
+            mConnectionThread.join(5000);
         } catch (InterruptedException ignored) {
         }
 

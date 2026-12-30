@@ -165,7 +165,9 @@ public class AdbStream implements Closeable {
         synchronized (mReadQueue) {
             byte[] data;
             // Wait for the connection to close or data to be received
-            while ((data = mReadQueue.poll()) == null && !mIsClosed) {
+            // PATCHED (Llama llama, 1.6.3): nor when the peer has said all it had. A quick command answers and
+            // closes at once; with its last data already read, nothing more would come to end this wait.
+            while ((data = mReadQueue.poll()) == null && !mIsClosed && !mPendingClose) {
                 try {
                     mReadQueue.wait();
                 } catch (InterruptedException e) {

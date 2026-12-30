@@ -82,6 +82,12 @@ final class Config {
     /** True once the phone accepted this app's key, so its helper can be started again without a code. */
     boolean linked(){return prefs.getBoolean("linked",false);}
     void linked(boolean yes){prefs.edit().putBoolean("linked",yes).apply();}
+    /** Wireless debugging, if it is on, is on for this app. Versions up to 1.6.2 left it that way without a trace. */
+    boolean borrowed(){return prefs.getBoolean("wirelessBorrowed",true);}
+    void borrowed(boolean yes){prefs.edit().putBoolean("wirelessBorrowed",yes).apply();}
+    /** Times in a row that the helper went down along with wireless debugging. */
+    int wirelessDeaths(){return prefs.getInt("wirelessDeaths",0);}
+    void wirelessDeaths(int n){prefs.edit().putInt("wirelessDeaths",n).apply();}
     boolean auto() { return prefs.getBoolean("auto", false); }
     boolean recording() { return prefs.getBoolean("recording", false); }
     void auto(boolean value) { prefs.edit().putBoolean("auto", value).apply(); }

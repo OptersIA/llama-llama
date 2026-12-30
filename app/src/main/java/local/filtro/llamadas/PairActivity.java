@@ -50,7 +50,7 @@ public final class PairActivity extends Screen {
                 title.setText(ui.marked("Ahora,\n*el código*",BLUE));
                 why.setText("Parte 2 de 2. Tu teléfono te da 6 números y tú se los pasas a la app.");
                 if(xiaomi)step("Toca *Abrir ajustes* y enciende *Depuración USB* y *Depuración USB (Ajustes de seguridad)*.");
-                step((xiaomi?"Ahí mismo entra":"Toca *Abrir ajustes*, entra")+" a *Depuración inalámbrica* y enciéndela.");
+                step((xiaomi?"Ahí mismo entra":"Toca *Abrir ajustes*, entra")+" a *Depuración inalámbrica* y enciéndela. Si pregunta por tu red, marca *Permitir siempre en esta red*.");
                 step("Toca *Vincular dispositivo con código* y deja abiertos los 6 números.");
                 step("Baja las notificaciones y escríbelos en la de *Vincular Llama llama*.");
             }

@@ -17,6 +17,7 @@ final class LineAccess {
     private static IBinder attached;
     private static IBinder.DeathRecipient death;
     private static final BindingState state=new BindingState();
+    private static final long SETTLE_MS=5_000;
     private static final java.util.concurrent.ExecutorService ipcWorker=worker("line-ipc"),linkWorker=worker("line-link");
     private static java.util.concurrent.ExecutorService worker(String name){
         return java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,name);t.setDaemon(true);return t;});
@@ -62,23 +63,29 @@ final class LineAccess {
             main.post(()->{
                 knocking=false;
                 if(line!=null || attached!=null || there)return;
-                if(!restoring){status=new Config(app).linked()?"Hay que reconectar con tu teléfono":idleStatus();refresh();}
+                if(!restoring){status=new Config(app).linked()?AdbLink.NEEDS_YOU:idleStatus();refresh();}
                 nobody.run();
             });
         });
     }
-    /** For when the user has the app open: looks for the helper and, if the phone already knows this app, starts it again. */
+    /** For when the user has the app open: looks for the helper and starts it again if Android will not ask anything. */
     static void resume(){
-        connect(()->{if(new Config(app).linked() && (AdbLink.canSwitch(app) || AdbLink.wirelessOn(app)))restore(why->{});});
+        connect(()->{if(new Config(app).linked() && AdbLink.quietly(app))restore(false,why->{});});
     }
+    private static final String RECONNECTING="Reconectando con tu teléfono…";
     /** Starts the helper through wireless debugging. The answer is empty when the line is ready. */
-    static void restore(java.util.function.Consumer<String> done){
+    static void restore(boolean mayAsk,java.util.function.Consumer<String> done){
         if(restoring)return;
-        restoring=true;status="Reconectando con tu teléfono…";refresh();
+        restoring=true;status=mayAsk && AdbLink.willAsk(app)?"Marca «Permitir siempre en esta red» y toca «Permitir»":RECONNECTING;refresh();
         linkWorker.execute(()->{
-            String problem=AdbLink.restore(app);
+            String problem=AdbLink.restore(app,mayAsk);
             main.post(()->{restored(problem);done.accept(problem);});
         });
+    }
+    /** The owner is looking at the app, maybe after answering Android. */
+    static void ownerBack(){
+        AdbLink.ownerBack();
+        if(restoring){status=RECONNECTING;refresh();}
     }
     static void restored(String problem){
         restoring=false;
@@ -135,9 +142,17 @@ final class LineAccess {
                 if(!state.current(ticket,binder))return;
                 if(!allowed || !binder.isBinderAlive()){lost(message);attachError=message;return;}
                 line=helper;status=message;
-                RelinkJob.done(app);refresh();
+                RelinkJob.done(app);refresh();settle(helper);
             });
         },"line-permission").start();
+    }
+    /** Nothing here is urgent: a call that needs the helper goes first. */
+    private static void settle(ILineAudio helper){
+        main.postDelayed(()->{
+            if(line!=helper)return;
+            if(PhoneService.hasActiveCall())settle(helper);
+            else new Thread(()->AdbLink.settle(app,helper),"line-settle").start();
+        },SETTLE_MS);
     }
     static void oneTapSetup(Context context,java.util.function.Consumer<String> done){
         new Thread(()->{

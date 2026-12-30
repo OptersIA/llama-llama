@@ -76,17 +76,17 @@ Lo que **no** se ha probado:
 1. Descarga el archivo `.apk` de la [última versión](https://github.com/OptersIA/llama-llama/releases) y ábrelo. Android pedirá permiso para instalar apps de esa fuente.
 2. Toca **Empezar**. La app te lleva por tres pasos:
    - **Permisos:** contactos, teléfono, micrófono y notificaciones.
-   - **Vincular con tu teléfono:** usa la Depuración inalámbrica de las Opciones para desarrolladores. Se hace una vez y necesita Wi-Fi. En Xiaomi también hace falta "Depuración USB (Ajustes de seguridad)".
+   - **Vincular con tu teléfono:** usa la Depuración inalámbrica de las Opciones para desarrolladores. Se hace una vez y necesita Wi-Fi. Si Android pregunta por tu red, marca "Permitir siempre en esta red". En Xiaomi también hace falta "Depuración USB (Ajustes de seguridad)".
    - **Probar voz a texto:** empieza sola.
 3. Pide a alguien que no tengas guardado que te llame.
 
-Si reinicias el teléfono, se reconecta sola en cuanto hay Wi-Fi. Mientras tanto, las llamadas suenan normal.
+Si reinicias el teléfono, se reconecta sola en una red Wi-Fi con "Permitir siempre en esta red". En otra red te avisa y se reconecta cuando tocas **Reconectar**. Mientras tanto, las llamadas suenan normal.
 
 No está en Play Store: Android no da a las apps comunes el audio de las llamadas, y la forma de conseguirlo no encaja en las reglas de la tienda. Descárgala solo de este repositorio.
 
 ## Antes de instalarla
 
-- **Depuración encendida.** La app deja activa la Depuración USB para funcionar. Con ella encendida, no aceptes la ventana "¿Permitir depuración USB?" en computadoras que no sean tuyas. "Desconectar de tu teléfono" detiene la conexión.
+- **Depuración encendida.** La app deja activa la Depuración USB para funcionar. Con ella encendida, no aceptes la ventana "¿Permitir depuración USB?" en computadoras que no sean tuyas. "Desconectar de tu teléfono" detiene la conexión. La inalámbrica solo se enciende para conectarse y se apaga enseguida.
 - **Filtro de spam.** Con "Nada", Llama llama ocupa el lugar del filtro de spam de tu app Teléfono. Al elegir otro tiempo se lo devuelve.
 - **Llamadas importantes.** Un hospital, la escuela o el banco también pueden ser un número desconocido. Guarda los que te importan.
 - **No es infalible.** El texto puede salir mal y una grabación que habla también cuenta como alguien que habló.
@@ -108,7 +108,7 @@ Java 17 o posterior y el SDK 36 de Android:
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-**Cómo oye la llamada.** Android solo deja usar el audio de una llamada a la identidad "shell". `AdbLink` se conecta a la Depuración inalámbrica del mismo teléfono y arranca `Helper` desde el paquete de la app. `Helper` entrega el audio por `LinkProvider`, sigue vivo sin Wi-Fi y termina al desinstalar la app.
+**Cómo oye la llamada.** Android solo deja usar el audio de una llamada a la identidad "shell". `AdbLink` se conecta a la Depuración inalámbrica del mismo teléfono, arranca `Helper` desde el paquete de la app y la vuelve a apagar: encendida, Android 17 pregunta cada vez que el teléfono entra a una red sin permiso. `KnownWifi` recuerda en qué redes ya no pregunta. `Helper` entrega el audio por `LinkProvider`, sigue vivo sin Wi-Fi y termina al desinstalar la app.
 
 ## Licencia
 

@@ -133,6 +133,8 @@ public final class PairingConnectionCtx implements Closeable {
 
         // We use custom SSLContext to allow any SSL certificates
         SSLSocket sslSocket = (SSLSocket) mSslContext.getSocketFactory().createSocket(socket, mHost, mPort, true);
+        // PATCHED (Llama llama, 1.6.3): a phone that stops answering ends the pairing instead of holding it forever.
+        sslSocket.setSoTimeout(20_000);
         sslSocket.startHandshake();
         Log.d(TAG, "Handshake succeeded.");
 

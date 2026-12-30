@@ -197,7 +197,13 @@ public final class MainActivity extends Screen {
     /** The phone may already know this app; only otherwise does it take the code. */
     private void link(){
         if(!config.linked()){startActivity(new Intent(this,PairActivity.class));return;}
-        LineAccess.restore(problem->{
+        if(!AdbLink.willAsk(this)){relink();return;}
+        new android.app.AlertDialog.Builder(this).setTitle("Android te va a preguntar")
+                .setMessage("Quiere saber si permites la depuración inalámbrica en esta red Wi-Fi.\n\nMarca «Permitir siempre en esta red» y toca «Permitir». Hazlo solo en una red de confianza, como la de tu casa.")
+                .setPositiveButton("Seguir",(d,w)->relink()).setNegativeButton("Ahora no",null).show();
+    }
+    private void relink(){
+        LineAccess.restore(true,problem->{
             if(isDestroyed() || problem.isEmpty())return;
             message(problem);
             if(AdbLink.NOT_PAIRED.equals(problem))startActivity(new Intent(this,PairActivity.class));
@@ -241,10 +247,15 @@ public final class MainActivity extends Screen {
         link(row,"Volver a dar los permisos",this::grantAll);
         unlink=link(row,"Desconectar de tu teléfono",this::disconnect);
         link(row,"Ver diagnóstico",()->LineAccess.runDiagnostics(info->{
-            if(!isDestroyed())new android.app.AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage("Llama llama "+appVersion()+"\n"+info+"\nSin sonar: "+silence()+"\n\nÚltimas llamadas\n"+CallTrail.read(this)).setPositiveButton("Cerrar",null).show();
+            if(!isDestroyed())new android.app.AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage("Llama llama "+appVersion()+"\n"+info+"\nSin sonar: "+silence()+"\nDepuración: "+debugging()+"\n\nÚltimas llamadas\n"+CallTrail.read(this)).setPositiveButton("Cerrar",null).show();
         }));
     }
 
+    private String debugging(){
+        return "USB "+(AdbLink.on(this,"adb_enabled")?"encendida":"apagada")+", inalámbrica "+(AdbLink.wirelessOn(this)?"encendida":"apagada")
+                +(config.wirelessDeaths()>1?" porque este teléfono la necesita":"")
+                +"\nEsta red Wi-Fi: "+(!KnownWifi.connected(this)?"sin conexión":KnownWifi.allowed(this)?"permitida":"Android todavía pregunta");
+    }
     private String silence(){
         return !config.quiet()?"no, espera "+config.ringDelaySec()+" s":!HushService.chosen(this)?"falta el permiso de Android"
                 :!Bell.works(this)?"faltan los avisos de la app":"sí";
@@ -295,7 +306,7 @@ public final class MainActivity extends Screen {
         render();
     }
     // The call overlay is the single in-call surface whenever it is showing; the home card only fills in without it.
-    @Override protected void onResume(){super.onResume();resumed=true;render();}
+    @Override protected void onResume(){super.onResume();resumed=true;LineAccess.ownerBack();render();}
     @Override protected void onPause(){resumed=false;super.onPause();}
     @Override protected void onStart(){super.onStart();LineAccess.watch(updates);LineAccess.resume();if(config.speechReady())Phrases.prepare(this,Phrases.all(config.greeting()),why->{});historyKey="";
         // "Only this time" lapses on its own and would leave the filter off without a word.

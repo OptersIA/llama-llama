@@ -10,8 +10,8 @@ android {
         applicationId 'local.filtro.llamadas'
         minSdk 34
         targetSdk 36
-        versionCode 13
-        versionName '1.6.2'
+        versionCode 14
+        versionName '1.6.3'
         ndk { abiFilters((project.findProperty('abis') ?: 'arm64-v8a').split(',')) }
     }
     signingConfigs {

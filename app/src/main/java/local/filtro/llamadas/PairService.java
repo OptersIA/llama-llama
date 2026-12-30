@@ -55,7 +55,7 @@ public final class PairService extends Service {
             try{
                 AdbLink.pair(app,code);paired=true;
                 show(app,"Código correcto. Conectando…",false);
-                problem=AdbLink.restore(app);
+                problem=AdbLink.restore(app,true);
             }catch(Exception | LinkageError e){
                 Log.w("Filtro","pair",e);
                 problem=e instanceof java.io.IOException && e.getMessage()!=null?e.getMessage():"No se pudo vincular. Inténtalo otra vez";

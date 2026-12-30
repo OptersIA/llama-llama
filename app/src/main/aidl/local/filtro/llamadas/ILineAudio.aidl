@@ -12,5 +12,7 @@ interface ILineAudio {
     String deviceDiagnostics() = 9;
     /** Starts ListenService as the shell; empty when it worked. */
     String startListening() = 10;
+    /** Whether Android asks before letting wireless debugging run on this Wi-Fi: 1 no longer, 2 still, 0 when there is no telling. */
+    int wirelessAllowed() = 11;
     void destroy() = 16777114;
 }

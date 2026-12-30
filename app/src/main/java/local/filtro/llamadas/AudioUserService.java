@@ -9,8 +9,11 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.util.Log;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class AudioUserService extends ILineAudio.Stub {
     static final int RATE = 24000;
@@ -87,6 +90,31 @@ public final class AudioUserService extends ILineAudio.Stub {
     @Override public String startListening() {
         return runCmd("/system/bin/cmd", "activity", "start-foreground-service", "-n",
                 "local.filtro.llamadas/.ListenService") ? "" : "Android no dejó iniciar el servicio";
+    }
+
+    @Override public int wirelessAllowed() {
+        return allowed(said("/system/bin/dumpsys", "adb"), said("/system/bin/cmd", "wifi", "status"));
+    }
+    /** Android keeps the networks it no longer asks about next to the keys it accepts; since 17, by name as well. */
+    static int allowed(String adb, String wifi) {
+        Matcher point = Pattern.compile("\\bBSSID: ([0-9a-fA-F:]{17})").matcher(wifi);
+        Matcher name = Pattern.compile("(?m)^Wifi is connected to (\".+\")\\s*$").matcher(wifi);
+        int from = adb.indexOf("keystore="), to = adb.indexOf("adb_wifi=", Math.max(from, 0));
+        if (from < 0 || !point.find() || "02:00:00:00:00:00".equals(point.group(1))) return 0;
+        String kept = adb.substring(from, to < 0 ? adb.length() : to);
+        return kept.contains(point.group(1)) || name.find() && (kept.contains(name.group(1))
+                || kept.contains(name.group(1).replace("\"", "&quot;"))) ? 1 : 2;
+    }
+    /** Everything a command prints; empty when it cannot run. */
+    private static String said(String... args) {
+        try {
+            Process p = new ProcessBuilder(args).redirectErrorStream(true).start();
+            Thread guard = new Thread(() -> {
+                try { if (!p.waitFor(4, TimeUnit.SECONDS)) p.destroy(); } catch (InterruptedException ignored) {}
+            }, "command-guard");
+            guard.setDaemon(true); guard.start();
+            return new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) { return ""; }
     }
 
     @Override public String deviceDiagnostics() {
