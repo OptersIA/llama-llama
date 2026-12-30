@@ -8,7 +8,7 @@ interface VoiceEngine {
     record Selection(String provider,String model,String voice){}
     record CallSettings(Selection selection,String encryptedKey,String rules,String greeting,String callerContext){}
     /** What to do with a caller who has gone quiet; only for engines where the owner decides. */
-    enum Quiet { NOTHING, HANG_UP_UNANSWERED, HANG_UP_NOTED }
+    enum Quiet { NOTHING, GOODBYE, HANG_UP_UNANSWERED, HANG_UP_NOTED }
     interface Events {
         void ready();
         void failed(String message);
@@ -21,7 +21,7 @@ interface VoiceEngine {
         default void guideRejected(String reason,String text){commandRejected(reason);}
         default void silenceReceipt(String id,boolean accepted){}
         default void audioDone(){}
-        /** Whoever calls has said something that could be a name or a reason; once per call. */
+        /** Whoever calls has had their turn and only the owner's decision is missing; once per call. */
         default void introduced(){}
         default void newOutputStream(){}
         default int interrupt()throws Exception {return 0;}
@@ -41,6 +41,8 @@ interface VoiceEngine {
     /** True when no AI talks for the owner: only fixed phrases are played and the owner always decides. */
     default boolean ownerDecides(){return false;}
     default Quiet quiet(long quietMs){return Quiet.NOTHING;}
+    /** Seconds the owner has left to decide before the filter hangs up, or 0. */
+    default int secondsLeft(long quietMs){return 0;}
     default boolean promptSilence(int attempt){return false;}
     default String silenceCommand(){return "";}
     default boolean awaitingGuideAck(){return false;}

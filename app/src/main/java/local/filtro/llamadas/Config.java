@@ -82,6 +82,9 @@ final class Config {
     /** True once the phone accepted this app's key, so its helper can be started again without a code. */
     boolean linked(){return prefs.getBoolean("linked",false);}
     void linked(boolean yes){prefs.edit().putBoolean("linked",yes).apply();}
+    /** Linked, but still without the rest of what the helper gives: the phone refused it, or the first try did not get through. */
+    boolean unfinished(){return prefs.getBoolean("unfinished",false);}
+    void unfinished(boolean yes){prefs.edit().putBoolean("unfinished",yes).apply();}
     /** Wireless debugging, if it is on, is on for this app. Versions up to 1.6.2 left it that way without a trace. */
     boolean borrowed(){return prefs.getBoolean("wirelessBorrowed",true);}
     void borrowed(boolean yes){prefs.edit().putBoolean("wirelessBorrowed",yes).apply();}

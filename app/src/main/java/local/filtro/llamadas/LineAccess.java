@@ -95,6 +95,10 @@ final class LineAccess {
         refresh();
     }
     static boolean restoring(){return restoring;}
+    /** The helper runs, but this phone did not let it give the call permission. */
+    static boolean refused(){return line==null && AudioUserService.refusal().equals(status);}
+    /** It has just answered, and is being asked for that permission. */
+    static boolean connecting(){return line==null && attached!=null;}
     /** Ends the helper and stops bringing it back. */
     static void disconnect(){
         new Config(app).linked(false);
@@ -130,37 +134,41 @@ final class LineAccess {
         status="Conectando el audio de llamadas";refresh();
         new Thread(()->{
             String result;
-            boolean usable=false;
+            boolean usable=false,had=true;
             try{
-                String error=telecomAllowed()?"":helper.grantCallAccess();
+                had=telecomAllowed();
+                String error=had?"":helper.grantCallAccess();
                 boolean busyCall=PhoneService.hasActiveCall();
                 result=error.isEmpty()?(busyCall?"Audio de llamadas listo":helper.capability()):error;
                 usable=error.isEmpty() && telecomAllowed() && !result.startsWith(AudioUserService.UNAVAILABLE);
             }catch(RemoteException | RuntimeException e){result="No se pudo conectar el audio de llamadas";}
             final String message=result;
             final boolean allowed=usable;
+            // The phone refused everything while linking, and allows it only now.
+            final boolean late=!had && !AdbLink.canSwitch(app);
             main.post(()->{
                 if(!state.current(ticket,binder))return;
                 if(!allowed || !binder.isBinderAlive()){lost(message);attachError=message;return;}
                 line=helper;status=message;
-                RelinkJob.done(app);refresh();settle(helper);
+                if(late)PairService.cancel(app); // What it said no longer holds.
+                RelinkJob.done(app);refresh();settle(helper,late?0:SETTLE_MS);
             });
         },"line-permission").start();
     }
     /** Nothing here is urgent: a call that needs the helper goes first. */
-    private static void settle(ILineAudio helper){
+    private static void settle(ILineAudio helper,long wait){
         main.postDelayed(()->{
             if(line!=helper)return;
-            if(PhoneService.hasActiveCall())settle(helper);
+            if(PhoneService.hasActiveCall())settle(helper,SETTLE_MS);
             else new Thread(()->AdbLink.settle(app,helper),"line-settle").start();
-        },SETTLE_MS);
+        },wait);
     }
     static void oneTapSetup(Context context,java.util.function.Consumer<String> done){
         new Thread(()->{
             String msg;
             ILineAudio snapshot=currentBinder();
             if(snapshot!=null){
-                try{msg="Permisos: "+snapshot.setupSystemPermissions();}
+                try{msg="Permisos: "+snapshot.setupSystemPermissions();new Config(context).unfinished(false);}
                 catch(RemoteException | RuntimeException e){msg="No se pudieron dar los permisos; inténtalo otra vez";}
             }else{
                 msg="Primero vincula la app con tu teléfono";
@@ -170,6 +178,7 @@ final class LineAccess {
         },"one-tap-setup").start();
     }
     static void runDiagnostics(java.util.function.Consumer<String> done){
+        String missing=new Config(app).linked()?"Conexión: "+status:"Vincula la app con tu teléfono para revisar el audio de llamadas.";
         new Thread(()->{
             String info;
             ILineAudio snapshot=currentBinder();
@@ -181,8 +190,7 @@ final class LineAccess {
                         ?android.os.Build.SOC_MODEL:android.os.Build.HARDWARE;
                 info="Teléfono: "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL
                         +"\nSistema: Android "+android.os.Build.VERSION.RELEASE+" (SDK "+android.os.Build.VERSION.SDK_INT+")"
-                        +"\nProcesador: "+soc
-                        +"\nVincula la app con tu teléfono para revisar el audio de llamadas.";
+                        +"\nProcesador: "+soc+"\n"+missing;
             }
             final String out=info;
             main.post(()->done.accept(out));

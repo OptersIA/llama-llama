@@ -589,7 +589,7 @@ final class CallOverlay implements ComponentCallbacks {
                 capsule.setBackground(ui.pressable(ui.round(ring?BRAND:INK,999,0),999,0x33FFFFFF));
             }
             number.setText(service.callerNumber());
-            String phase=service.phase();
+            String phase=service.status();
             phaseText.setText(phase.isEmpty()?(ring?"Llamada entrante":"En llamada"):phase);
 
             viewport.setVisibility(collapsed?View.GONE:View.VISIBLE);

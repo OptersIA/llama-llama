@@ -25,10 +25,13 @@ final class SpeechText {
     interface Listener {
         void partial(String words);
         void words(String words);
-        /** No more text will arrive. */
+        /** It failed: no more text will arrive. */
         void stopped(String why);
+        /** All the audio before {@link SpeechText#finish} is text by now. */
+        default void finished(){}
     }
-    private static final int RATE=16000, MAX_QUEUED=1500, MAX_FAILURES=8;
+    private static final int RATE=16000, MAX_QUEUED=1500, MAX_FAILURES=8, FINISH_MS=4000;
+    private static final byte[] LAST={};
     private final Context context;
     private final String mode,language;
     private final Listener listener;
@@ -39,11 +42,13 @@ final class SpeechText {
     private ParcelFileDescriptor.AutoCloseOutputStream writeEnd;
     private SpeechRecognizer recognizer;
     private volatile boolean closed;
+    /** No more audio is taken; and later, the recognizer has been given all of it. */
+    private volatile boolean sealed,drained;
     private boolean started;
     private int session,failures;
     private long sessionStart;
     private String pending="";
-    private final Runnable begin=this::begin;
+    private final Runnable begin=this::begin,finished=this::finished;
 
     SpeechText(Context context,String mode,String language,Listener listener){
         this.context=context;this.mode=mode;this.language=language;this.listener=listener;
@@ -70,15 +75,32 @@ final class SpeechText {
     }
     /** Any thread. */
     synchronized void feed(byte[] pcm24k,int count){
-        if(closed)return;
+        if(closed || sealed)return;
         byte[] converted=resampler.convert(pcm24k,count);
         if(converted.length==0)return;
         while(!queue.offer(converted))queue.poll();
+    }
+    /** Takes no more audio, waits for the words of what it already has and then closes by itself. */
+    void finish(){
+        synchronized(this){
+            if(closed || sealed)return;
+            sealed=true;
+            while(!queue.offer(LAST))queue.poll();
+        }
+        LineAccess.main.postDelayed(finished,FINISH_MS); // Not every recognizer answers to the end of the audio.
+    }
+    private void finished(){
+        if(closed)return;
+        String kept=pending;pending="";
+        close();
+        if(!kept.isEmpty())listener.words(kept);
+        listener.finished();
     }
     private void write(){
         try{
             while(!closed){
                 byte[] packet=queue.take();
+                if(packet==LAST){drained=true;closeWriteEnd();return;}
                 while(!closed){
                     ParcelFileDescriptor.AutoCloseOutputStream out;
                     synchronized(pipeLock){
@@ -97,6 +119,7 @@ final class SpeechText {
     }
     private void begin(){
         if(closed)return;
+        if(drained){finished();return;}
         final int mine=++session;
         try{
             if(recognizer==null)recognizer=create(context,mode);
@@ -111,15 +134,20 @@ final class SpeechText {
                     .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE,RATE)
                     .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,RecognizerIntent.EXTRA_AUDIO_SOURCE));
             synchronized(pipeLock){writeEnd=new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]);pipeLock.notifyAll();}
+            if(drained)closeWriteEnd(); // The audio ended while this session was starting.
         }catch(IOException | RuntimeException e){
             Log.w("Filtro","speech start",e);
             stop("El reconocedor de voz no arrancó");
         }
     }
-    private void closePipe(){
+    /** Any thread. The recognizer reads the end of the file and gives its last words. */
+    private void closeWriteEnd(){
         ParcelFileDescriptor.AutoCloseOutputStream out;
         synchronized(pipeLock){out=writeEnd;writeEnd=null;pipeLock.notifyAll();}
         try{if(out!=null)out.close();}catch(IOException ignored){}
+    }
+    private void closePipe(){
+        closeWriteEnd();
         try{if(readEnd!=null)readEnd.close();}catch(IOException ignored){}
         readEnd=null;
     }
@@ -129,6 +157,7 @@ final class SpeechText {
         closePipe();
         if(!pending.isEmpty()){String kept=pending;pending="";failures=0;listener.words(kept);}
         if(closed)return;
+        if(drained){finished();return;}
         boolean silence=error==0 || error==SpeechRecognizer.ERROR_NO_MATCH || error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
         boolean tooFast=SystemClock.elapsedRealtime()-sessionStart<500;
         if(!silence)Log.w("Filtro","speech error "+error+" mode="+mode);
@@ -148,7 +177,7 @@ final class SpeechText {
     void close(){
         if(closed)return;
         closed=true;
-        LineAccess.main.removeCallbacks(begin);
+        LineAccess.main.removeCallbacks(begin);LineAccess.main.removeCallbacks(finished);
         closePipe();queue.clear();queue.offer(new byte[0]); // Wakes the writer so it can leave.
         if(recognizer!=null){
             try{recognizer.destroy();}catch(RuntimeException e){Log.w("Filtro","speech close",e);}

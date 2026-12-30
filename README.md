@@ -43,8 +43,9 @@ En nuestro equipo no venía, por eso la desarrollamos.
 
 - **Contesta los números que no conoces.** Las llamadas de tus contactos nunca se tocan.
 - **Pregunta nombre y motivo** y lo pasa a texto mientras la persona habla.
+- **Escucha una sola vez.** Cuando la persona termina de hablar, deja de escribir y tienes 25 segundos para decidir.
 - **Tu micrófono queda apagado** hasta que tocas "Contestar yo".
-- **Si no decides,** se despide, cuelga y anota lo que dijo.
+- **Si no decides,** se despide, cuelga y anota lo que dijo la persona, aunque siga hablando.
 - **Puede no sonar.** En Ajustes, "Cuánto suena antes" → "Nada": los desconocidos ya no suenan y tu teléfono vibra una sola vez cuando la persona dice quién es.
 - **Avisa cuando hay versión nueva:** una sola notificación por versión, sin sonido ni vibración.
 - **No usa IA.** Puedes activar Gemini para que converse con quien llama, con tu propia clave. Es opcional.
@@ -65,7 +66,9 @@ En nuestro equipo no venía, por eso la desarrollamos.
 
 Lo que **no** se ha probado:
 
-- Ningún otro teléfono real. Samsung, Motorola, Honor, OPPO, Pixel y otros Xiaomi están sin probar, y cada marca cambia Android a su manera.
+- Ningún otro teléfono real. Samsung, Motorola, Honor, OnePlus, OPPO, realme, Pixel y otros Xiaomi están sin probar, y cada marca cambia Android a su manera.
+- En un OnePlus 12 [no se pudo vincular](https://github.com/OptersIA/llama-llama/issues/1) con la 1.7.0. La 1.8.0 ya dice qué opción encender; falta confirmar que funcione.
+- Lo nuevo de la 1.8.0, que escuche una sola vez, con una llamada real: se revisó con llamadas simuladas.
 - Los primeros pasos actuales de principio a fin en un teléfono recién configurado.
 - El simulador no trae voz real en la llamada: ahí se revisó que conteste, calle y suene, no la calidad del texto.
 - Android 13 y anteriores no son compatibles.
@@ -77,7 +80,7 @@ Lo que **no** se ha probado:
 1. Descarga el archivo `.apk` de la [última versión](https://github.com/OptersIA/llama-llama/releases) y ábrelo. Android pedirá permiso para instalar apps de esa fuente.
 2. Toca **Empezar**. La app te lleva por tres pasos:
    - **Permisos:** contactos, teléfono, micrófono y notificaciones.
-   - **Vincular con tu teléfono:** usa la Depuración inalámbrica de las Opciones para desarrolladores. Se hace una vez y necesita Wi-Fi. Si Android pregunta por tu red, marca "Permitir siempre en esta red". En Xiaomi también hace falta "Depuración USB (Ajustes de seguridad)".
+   - **Vincular con tu teléfono:** usa la Depuración inalámbrica de las Opciones para desarrolladores. Se hace una vez y necesita Wi-Fi. Si Android pregunta por tu red, marca "Permitir siempre en esta red". En Xiaomi también hace falta "Depuración USB (Ajustes de seguridad)"; en OnePlus, OPPO y realme, [una opción más](#en-oneplus-oppo-y-realme).
    - **Probar voz a texto:** empieza sola.
 3. Pide a alguien que no tengas guardado que te llame.
 
@@ -87,12 +90,20 @@ Si reinicias el teléfono, se reconecta sola en una red Wi-Fi con "Permitir siem
 
 No está en Play Store: Android no da a las apps comunes el audio de las llamadas, y la forma de conseguirlo no encaja en las reglas de la tienda. Descárgala solo de este repositorio.
 
+### En OnePlus, OPPO y realme
+
+Estos teléfonos no dejan que la app reciba sus permisos hasta que enciendes una opción para desarrolladores. La app te lleva ahí.
+
+- Se llama **Disable system optimization**. En versiones anteriores, **Disable permission monitoring** o "Desactivar supervisión de permisos".
+- Está casi hasta el final de la lista. Puede no aparecer si el teléfono no está en inglés: ponlo en inglés, enciéndela y regresa a español. Se queda encendida.
+- Con ella encendida, algunas pantallas de Ajustes pueden verse distintas.
+
 ## Antes de instalarla
 
 - **Depuración encendida.** La app deja activa la Depuración USB para funcionar. Con ella encendida, no aceptes la ventana "¿Permitir depuración USB?" en computadoras que no sean tuyas. "Desconectar de tu teléfono" detiene la conexión. La inalámbrica solo se enciende para conectarse y se apaga enseguida.
 - **Filtro de spam.** Con "Nada", Llama llama ocupa el lugar del filtro de spam de tu app Teléfono. Al elegir otro tiempo se lo devuelve.
 - **Llamadas importantes.** Un hospital, la escuela o el banco también pueden ser un número desconocido. Guarda los que te importan.
-- **No es infalible.** El texto puede salir mal y una grabación que habla también cuenta como alguien que habló.
+- **No es infalible.** El texto puede salir mal, una grabación que habla también cuenta como alguien que habló y, si la persona hace una pausa larga antes de decir el motivo, ya no se escribe.
 - Se entrega sin garantía. Pensada para números de México (+52) y voz en español.
 
 ## Privacidad

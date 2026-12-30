@@ -68,7 +68,7 @@ final class AdbLink {
             throw new IOException("Ese código no funcionó. Abre uno nuevo y escríbelo aquí");
         }
         Config config=new Config(app);
-        config.linked(true);config.borrowed(true);
+        config.linked(true);config.unfinished(true);config.borrowed(true);
     }
 
     /**
@@ -147,12 +147,21 @@ final class AdbLink {
     }
     /** Once the line is up: whether Android still asks about this Wi-Fi, and wireless debugging back off if it was left on. */
     static void settle(Context app,ILineAudio helper){
+        Config config=new Config(app);
         try{
+            if(config.unfinished() || !canSwitch(app)){
+                // Refused while linking, by a phone that may have allowed it since: everything it left out then.
+                helper.setupSystemPermissions();config.unfinished(false);LineAccess.main.post(LineAccess::refresh);
+                if(canSwitch(app) && !on(app,"adb_enabled")){
+                    // It may restart the service and take the helper along: better to learn it while wireless debugging can still bring it back.
+                    Settings.Global.putInt(app.getContentResolver(),"adb_enabled",1);SystemClock.sleep(3000);
+                }
+            }
             int said=helper.wirelessAllowed();
             Log.i("Filtro","this Wi-Fi: "+(said==1?"allowed":said==2?"asks":"no telling"));
             if(said!=0)KnownWifi.remember(app,said==1);
         }catch(RemoteException | RuntimeException e){return;}
-        synchronized(AdbLink.class){rest(app,new Config(app),false);}
+        synchronized(AdbLink.class){rest(app,config,false);}
     }
 
     private static String reach(Context app,long ms){

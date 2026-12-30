@@ -188,6 +188,9 @@ public final class PhoneService extends InCallService {
             if(coachingAvailable() && session.ownerDecides()){
                 VoiceEngine.Quiet next=session.quiet(monitor.quietFor(SystemClock.elapsedRealtime()));
                 if(silence==monitor && model==session && coachingAvailable()){
+                    if(next==VoiceEngine.Quiet.GOODBYE){phase="Me despido y cuelgo";LineAccess.refresh();}
+                    String shown=status();
+                    if(!shown.equals(statusShown)){statusShown=shown;refreshOverlay();} // Once a second while the owner decides.
                     if(next==VoiceEngine.Quiet.HANG_UP_UNANSWERED){disconnect(SilenceMonitor.END_REASON);return;}
                     if(next==VoiceEngine.Quiet.HANG_UP_NOTED){disconnect(NOTED_REASON);return;}
                 }
@@ -367,6 +370,12 @@ public final class PhoneService extends InCallService {
         save(false,IN_CALL);LineAccess.refresh();
     }
     String phase(){return phase;}
+    private String statusShown="";
+    /** The phase for the card, with how long the owner has left once it is their turn. */
+    String status(){
+        int left=model==null || silence==null || outcome.sent?0:model.secondsLeft(silence.quietFor(SystemClock.elapsedRealtime()));
+        return left>0?"Tú decides. Cuelgo en "+left+" s":phase;
+    }
     String captions(){return text;}
     /** Number shown on the call overlay: the readable caller number, or a placeholder when hidden or restricted. */
     String callerNumber(){
@@ -856,7 +865,12 @@ public final class PhoneService extends InCallService {
                 if(!active() || !session.greeted() || outcome.sent)return;
                 session.output(pcm,command,line==null?null:PhoneService.this::playAudio);
             }
-            public void introduced(){if(active() && !outcome.sent)tap();}
+            public void introduced(){
+                if(!active() || outcome.sent)return;
+                stopCallerAudio(); // It listens once: whatever they say now neither becomes text nor delays the decision.
+                phase="Tú decides si contestas";ListenService.heard();
+                tap();showNotice(false);LineAccess.refresh();
+            }
             public void transcriptActivity(boolean caller){transcriptActivity(caller,null);}
             public void transcriptActivity(boolean caller,String command){
                 if(!active() || silence==null || outcome.sent)return;

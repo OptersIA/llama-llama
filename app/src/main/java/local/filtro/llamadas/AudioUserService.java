@@ -47,8 +47,14 @@ public final class AudioUserService extends ILineAudio.Stub {
             Process command = new ProcessBuilder("/system/bin/cmd", "appops", "set", "--uid",
                     "local.filtro.llamadas", "MANAGE_ONGOING_CALLS", "allow").redirectErrorStream(true).start();
             if (!command.waitFor(4, TimeUnit.SECONDS)) { command.destroy(); return "Android tardó demasiado en dar el permiso de llamadas"; }
-            return command.exitValue() == 0 ? "" : "Android no dio el permiso de llamadas (revisa Depuración USB – Ajustes de seguridad)";
+            return command.exitValue() == 0 ? "" : refusal();
         } catch (IOException | InterruptedException e) { return "No se pudo pedir el permiso de llamadas"; }
+    }
+    /** What to say when this phone does not let the shell give permissions. Some makers have an option of their own for it. */
+    static String refusal() {
+        return isXiaomiFamily() ? "Android no dio el permiso de llamadas (revisa Depuración USB – Ajustes de seguridad)"
+                : isOppoFamily() ? "Tu teléfono no dejó dar el permiso de llamadas. Enciende «Disable system optimization» en las opciones de desarrollador y regresa a la app"
+                : "Tu teléfono no dejó dar el permiso de llamadas";
     }
 
     static boolean runCmd(String... args) {
@@ -64,6 +70,11 @@ public final class AudioUserService extends ILineAudio.Stub {
         String mfg = android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
         return brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco") || mfg.contains("xiaomi");
     }
+    /** ColorOS, OxygenOS and realme UI are one system: the shell gives no permissions until an option of theirs is on. */
+    static boolean isOppoFamily() {
+        String maker = (android.os.Build.BRAND + " " + android.os.Build.MANUFACTURER).toLowerCase(java.util.Locale.ROOT);
+        return maker.contains("oneplus") || maker.contains("oppo") || maker.contains("realme");
+    }
 
     @Override public String setupSystemPermissions() {
         boolean callOk = runCmd("/system/bin/cmd", "appops", "set", "--uid", "local.filtro.llamadas", "MANAGE_ONGOING_CALLS", "allow");
@@ -73,6 +84,8 @@ public final class AudioUserService extends ILineAudio.Stub {
         boolean anyBg = runCmd("/system/bin/cmd", "appops", "set", "local.filtro.llamadas", "RUN_ANY_IN_BACKGROUND", "allow");
         boolean dozeApp = runCmd("/system/bin/dumpsys", "deviceidle", "whitelist", "+local.filtro.llamadas");
         boolean active = runCmd("/system/bin/am", "set-standby-bucket", "local.filtro.llamadas", "active");
+        // Same as when linking, for a phone that refused it then.
+        runCmd("/system/bin/cmd", "package", "grant", "local.filtro.llamadas", "android.permission.WRITE_SECURE_SETTINGS");
         boolean miuiOk = true;
         if (isXiaomiFamily()) {
             for (String op : new String[]{"10008", "10017", "10020", "10021", "10033"}) {

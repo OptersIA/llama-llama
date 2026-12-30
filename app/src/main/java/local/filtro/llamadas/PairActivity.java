@@ -25,8 +25,14 @@ public final class PairActivity extends Screen {
         showFooter();
         open=button(footer,"Abrir ajustes",Tone.PRIMARY,this::open);
         ((LinearLayout.LayoutParams)open.getLayoutParams()).topMargin=0;
+        // Android closed the app meanwhile, and what was missing is not known yet: the main screen asks again.
+        if(b!=null && b.getBoolean("stuck") && !stuck() && !LineAccess.connecting())finish();
     }
-    @Override protected void onStart(){super.onStart();LineAccess.watch(updates);render();}
+    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putBoolean("stuck",shown==3);}
+    @Override protected void onStart(){
+        super.onStart();LineAccess.watch(updates);render();
+        if(LineAccess.refused())LineAccess.connect(); // The owner may come back from allowing it.
+    }
     @Override protected void onStop(){LineAccess.unwatch(updates);super.onStop();}
     private boolean developer(){return Settings.Global.getInt(getContentResolver(),Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,0)!=0;}
     private boolean wifi(){
@@ -34,14 +40,22 @@ public final class PairActivity extends Screen {
         var now=net==null?null:net.getNetworkCapabilities(net.getActiveNetwork());
         return now==null?false:now.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
     }
+    /** The phone knows the app, but an option of its own still keeps it from giving permissions. */
+    static boolean stuck(){return AudioUserService.isOppoFamily() && LineAccess.refused();}
     private void render(){
-        if(LineAccess.line!=null){finish();return;}
-        boolean developer=developer();
+        boolean stuck=stuck() || shown==3 && LineAccess.connecting();
+        if(LineAccess.line!=null || shown==3 && !stuck){finish();return;}
         // Only what can be done now: the second part means nothing until the first one is done.
-        if(shown!=(developer?2:1)){
-            shown=developer?2:1;steps.removeAllViews();
-            boolean xiaomi=AudioUserService.isXiaomiFamily();
-            if(!developer){
+        int part=stuck?3:developer()?2:1;
+        if(shown!=part){
+            shown=part;steps.removeAllViews();
+            boolean xiaomi=AudioUserService.isXiaomiFamily(),oppo=AudioUserService.isOppoFamily();
+            if(part==3){
+                title.setText(ui.marked("Falta\n*una opción*",BLUE));
+                why.setText("Tu teléfono ya reconoce a la app, pero no deja darle permisos. Se arregla así:");
+                option("Se queda encendida.");
+                step("Vuelve aquí. Si nada cambia, reinicia el teléfono.");
+            }else if(part==1){
                 title.setText(ui.marked("Primero,\n*7 toques*",BLUE));
                 why.setText("Parte 1 de 2. Android esconde los ajustes que necesitamos y así se abren.");
                 String inside=numberInside(android.os.Build.MANUFACTURER);
@@ -51,19 +65,26 @@ public final class PairActivity extends Screen {
                 title.setText(ui.marked("Ahora,\n*el código*",BLUE));
                 why.setText("Parte 2 de 2. Tu teléfono te da 6 números y tú se los pasas a la app.");
                 if(xiaomi)step("Toca *Abrir ajustes* y enciende *Depuración USB* y *Depuración USB (Ajustes de seguridad)*.");
-                step((xiaomi?"Ahí mismo entra":"Toca *Abrir ajustes*, entra")+" a *Depuración inalámbrica* y enciéndela. Si pregunta por tu red, marca *Permitir siempre en esta red*.");
+                if(oppo)option("Si ni así sale, sigue.");
+                step((xiaomi?"Ahí mismo entra":oppo?"Más arriba, entra":"Toca *Abrir ajustes*, entra")+" a *Depuración inalámbrica* y enciéndela. Si pregunta por tu red, marca *Permitir siempre en esta red*.");
                 step("Toca *Vincular dispositivo con código* y deja abiertos los 6 números.");
                 step("Baja las notificaciones y escríbelos en la de *Vincular Llama llama*.");
             }
         }
-        strip(state,new Config(this).linked() || LineAccess.restoring()?LineAccess.status
-                :developer && !wifi()?"Conéctate a una red Wi-Fi antes de seguir.":"");
+        strip(state,part==3?"":new Config(this).linked() || LineAccess.restoring()?LineAccess.status
+                :part==2 && !wifi()?"Conéctate a una red Wi-Fi antes de seguir.":"");
+    }
+    /** Without it, these phones refuse every permission the app asks for. Many hide it unless they are in English. */
+    private void option(String otherwise){
+        step("Toca *Abrir ajustes*, baja casi hasta el final y enciende *Disable system optimization*. En versiones anteriores es *Desactivar supervisión de permisos*. Si sale una advertencia, acéptala.");
+        step("¿No aparece? Pon el teléfono en inglés, enciéndela y regresa a español. "+otherwise);
     }
     /** The button opens "About phone"; these makers keep the build number one page further in. */
     static String numberInside(String maker){
         return switch(maker==null?"":maker.toLowerCase(java.util.Locale.ROOT)){
             case "motorola"->"Identificadores del dispositivo";
             case "samsung"->"Información de software";
+            case "oneplus","oppo","realme"->"Versión";
             default->"";
         };
     }
@@ -84,6 +105,7 @@ public final class PairActivity extends Screen {
         LinearLayout.LayoutParams lp=wide();lp.topMargin=dp(10);steps.addView(sheet,lp);
     }
     private void open(){
+        if(shown==3){go(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));return;}
         if(!developer()){go(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS));return;}
         if(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},44);return;

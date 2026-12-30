@@ -220,7 +220,7 @@ public final class MainActivity extends Screen {
     }
     /** The phone may already know this app; only otherwise does it take the code. */
     private void link(){
-        if(!config.linked()){startActivity(new Intent(this,PairActivity.class));return;}
+        if(!config.linked() || PairActivity.stuck()){startActivity(new Intent(this,PairActivity.class));return;}
         if(!AdbLink.willAsk(this)){relink();return;}
         new android.app.AlertDialog.Builder(this).setTitle("Android te va a preguntar")
                 .setMessage("Quiere saber si permites la depuración inalámbrica en esta red Wi-Fi.\n\nMarca «Permitir siempre en esta red» y toca «Permitir». Hazlo solo en una red de confianza, como la de tu casa.")
@@ -229,8 +229,9 @@ public final class MainActivity extends Screen {
     private void relink(){
         LineAccess.restore(true,problem->{
             if(isDestroyed() || problem.isEmpty())return;
-            message(problem);
-            if(AdbLink.NOT_PAIRED.equals(problem))startActivity(new Intent(this,PairActivity.class));
+            boolean stuck=PairActivity.stuck();
+            if(!stuck)message(problem);
+            if(stuck || AdbLink.NOT_PAIRED.equals(problem))startActivity(new Intent(this,PairActivity.class));
             else if(AdbLink.NEEDS_WIRELESS.equals(problem))
                 try{startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));}catch(RuntimeException ignored){}
         });

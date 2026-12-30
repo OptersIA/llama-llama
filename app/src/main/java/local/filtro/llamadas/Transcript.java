@@ -6,11 +6,18 @@ import java.util.List;
 /** Caption turns of a filtered call. Unfinished words are shown and later replaced by the final ones. */
 final class Transcript {
     private record Turn(String role,StringBuilder words){}
-    private final List<Turn> turns=new ArrayList<>();
+    private final List<Turn> turns=new ArrayList<>(),after=new ArrayList<>();
     private String partial="";
+    private boolean over;
 
-    void filter(String words){settle();turns.add(new Turn(VoiceEngine.AGENT,new StringBuilder(words)));}
-    void notice(String words){settle();turns.add(new Turn("",new StringBuilder(words)));}
+    /** The caller has had their turn: words the recognizer still owes go before whatever the filter says next. */
+    void over(){over=true;}
+    void filter(String words){add(VoiceEngine.AGENT,words);}
+    void notice(String words){add("",words);}
+    private void add(String role,String words){
+        if(!over)settle();
+        (over?after:turns).add(new Turn(role,new StringBuilder(words)));
+    }
     void partial(String words){partial=clean(words);}
     void caller(String words){
         partial="";
@@ -34,13 +41,15 @@ final class Transcript {
     }
     String captions(){
         List<String> lines=new ArrayList<>();
-        for(Turn t:turns)lines.add(t.role.isEmpty()?t.words.toString():t.role+"　"+t.words);
+        for(Turn t:turns)lines.add(line(t));
         if(!partial.isEmpty()){
             int end=turns.size()-1;
             if(end>=0 && turns.get(end).role.equals(VoiceEngine.CALLER))lines.set(end,lines.get(end)+" "+partial);
             else lines.add(VoiceEngine.CALLER+"　"+partial);
         }
+        for(Turn t:after)lines.add(line(t));
         return String.join("\n",lines);
     }
+    private static String line(Turn t){return t.role.isEmpty()?t.words.toString():t.role+"　"+t.words;}
     private static String clean(String words){return words==null?"":words.replaceAll("\\s+"," ").strip();}
 }

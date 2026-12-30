@@ -15,6 +15,13 @@ public final class ListenService extends Service {
     private static final int ID=703;
     private static final String CHANNEL="filtro-activo";
     private static ListenService running;
+    /** The text is complete and only the owner's decision is missing. Main thread. */
+    static void heard(){
+        if(running!=null)running.getSystemService(NotificationManager.class).notify(ID,running.notice("Esperando tu decisión"));
+    }
+    private Notification notice(String what){
+        return new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_phone).setContentTitle(what).setOngoing(true).build();
+    }
     /** Never stops it before it has shown itself: Android closes the whole app for that. Main thread. */
     static void stop(){if(running!=null)running.stopSelf();}
     @Override public void onDestroy(){if(running==this)running=null;super.onDestroy();}
@@ -22,8 +29,7 @@ public final class ListenService extends Service {
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL,"Filtro en marcha",NotificationManager.IMPORTANCE_LOW));
-        Notification notice=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_phone)
-                .setContentTitle("Pasando la llamada a texto").setOngoing(true).build();
+        Notification notice=notice("Pasando la llamada a texto");
         try{startForeground(ID,notice,ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);}
         catch(RuntimeException refused){
             Log.w("Filtro","microphone service refused",refused);
