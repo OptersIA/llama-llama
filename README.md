@@ -6,7 +6,7 @@ App gratuita para Android que contesta por ti los números que no tienes guardad
 
 Desarrollada por [Opters](https://opters.com.mx).
 
-**[Descargar la app](https://github.com/OptersIA/llama-llama/releases)** · Android 14 o posterior · sin root · sin anuncios
+**[Descargar la app](https://github.com/OptersIA/llama-llama/releases/latest)** · Android 14 o posterior · sin root · sin anuncios
 
 | Filtra lo que no conoces | Lees quién es y decides | Queda anotado |
 | :---: | :---: | :---: |
@@ -78,7 +78,7 @@ Lo que **no** se ha probado:
 
 ## Instalar
 
-1. Descarga el archivo `.apk` de la [última versión](https://github.com/OptersIA/llama-llama/releases) y ábrelo. Android pedirá permiso para instalar apps de esa fuente. En Samsung, [apaga antes el Bloqueador automático](#en-samsung).
+1. Descarga el archivo `.apk` de la [última versión](https://github.com/OptersIA/llama-llama/releases/latest) y ábrelo. Android pedirá permiso para instalar apps de esa fuente. En Samsung, [apaga antes el Bloqueador automático](#en-samsung).
 2. Toca **Empezar**. La app te lleva por tres pasos:
    - **Permisos:** contactos, teléfono, micrófono y notificaciones.
    - **Vincular con tu teléfono:** usa la Depuración inalámbrica de las Opciones para desarrolladores. Se hace una vez y necesita Wi-Fi. Si Android pregunta por tu red, marca "Permitir siempre en esta red". En Xiaomi también hace falta "Depuración USB (Ajustes de seguridad)"; en OnePlus, OPPO y realme, [una opción más](#en-oneplus-oppo-y-realme).
