@@ -5,14 +5,17 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.View;
 import android.widget.*;
 
 /** How to let the phone recognise this app. Done once; the six digits are typed in {@link PairService}'s notification. */
 public final class PairActivity extends Screen {
     private TextView title,why,state;
     private LinearLayout steps;
-    private Button open;
+    private Button open,isOff;
     private int shown=-1;
+    /** Samsung's blocker comes first where it is in the way, and makes three parts out of two. */
+    private boolean longer;
     private final LineAccess.Listener updates=this::render;
     @Override public void onCreate(Bundle b){
         super.onCreate(b);LineAccess.init(this);
@@ -25,10 +28,11 @@ public final class PairActivity extends Screen {
         showFooter();
         open=button(footer,"Abrir ajustes",Tone.PRIMARY,this::open);
         ((LinearLayout.LayoutParams)open.getLayoutParams()).topMargin=0;
+        if(b!=null)longer=b.getBoolean("longer");
         // Android closed the app meanwhile, and what was missing is not known yet: the main screen asks again.
         if(b!=null && b.getBoolean("stuck") && !stuck() && !LineAccess.connecting())finish();
     }
-    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putBoolean("stuck",shown==3);}
+    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putBoolean("stuck",shown==3);out.putBoolean("longer",longer);}
     @Override protected void onStart(){
         super.onStart();LineAccess.watch(updates);render();
         if(LineAccess.refused())LineAccess.connect(); // The owner may come back from allowing it.
@@ -44,26 +48,40 @@ public final class PairActivity extends Screen {
     static boolean stuck(){return AudioUserService.isOppoFamily() && LineAccess.refused();}
     private void render(){
         boolean stuck=stuck() || shown==3 && LineAccess.connecting();
-        if(LineAccess.line!=null || shown==3 && !stuck){finish();return;}
+        boolean linked=new Config(this).linked();
+        AutoBlocker.State blocker=AutoBlocker.state(this);
+        // Once linked, only what the phone says for sure sends anyone back here.
+        boolean blocked=linked?blocker==AutoBlocker.State.ON || shown==4 && blocker==AutoBlocker.State.BACK_SOON:blocker!=AutoBlocker.State.OFF;
+        if(LineAccess.line!=null || shown==3 && !stuck || shown==4 && linked && !blocked){finish();return;}
         // Only what can be done now: the second part means nothing until the first one is done.
-        int part=stuck?3:developer()?2:1;
+        int part=stuck?3:blocked?4:developer()?2:1;
         if(shown!=part){
-            shown=part;steps.removeAllViews();
+            shown=part;steps.removeAllViews();longer|=part==4;
+            int before=longer?1:0;
+            if(part==4 && isOff==null)isOff=button(footer,"Ya está apagado",()->{AutoBlocker.saidOff(this);render();});
+            if(isOff!=null)isOff.setVisibility(part==4?View.VISIBLE:View.GONE);
             boolean xiaomi=AudioUserService.isXiaomiFamily(),oppo=AudioUserService.isOppoFamily();
             if(part==3){
                 title.setText(ui.marked("Falta\n*una opción*",BLUE));
                 why.setText("Tu teléfono ya reconoce a la app, pero no deja darle permisos. Se arregla así:");
                 option("Se queda encendida.");
                 step("Vuelve aquí. Si nada cambia, reinicia el teléfono.");
+            }else if(part==4){
+                title.setText(ui.marked((linked?"Apaga":"Primero,")+"\n*el bloqueador*",BLUE));
+                why.setText((linked?"":"Parte 1 de 3. ")+"El Bloqueador automático de Samsung corta la conexión que usa la app.");
+                step("Toca *Abrir ajustes*. Si no sale el *Bloqueador automático*, búscalo en *Seguridad y privacidad*; puede estar en *Ajustes de seguridad adicionales*.");
+                step("Si ves *Activar automáticamente*, apágalo. Con eso encendido, el bloqueador regresa solo a los 30 minutos.");
+                step("Apaga el *Bloqueador automático*, déjalo así y vuelve aquí.");
+                note(steps,"Es una protección de Samsung contra apps y comandos desconocidos. Mientras esté apagada, instala solo lo que conozcas.");
             }else if(part==1){
-                title.setText(ui.marked("Primero,\n*7 toques*",BLUE));
-                why.setText("Parte 1 de 2. Android esconde los ajustes que necesitamos y así se abren.");
+                title.setText(ui.marked((longer?"Luego":"Primero")+",\n*7 toques*",BLUE));
+                why.setText("Parte "+(1+before)+" de "+(2+before)+". Android esconde los ajustes que necesitamos y así se abren.");
                 String inside=numberInside(android.os.Build.MANUFACTURER);
                 step("Toca *Abrir ajustes* y busca *"+(xiaomi?"Versión del SO":"Número de compilación")+"*."+(inside.isEmpty()?"":" Si no lo ves, entra a *"+inside+"*."));
                 step("Tócalo *7 veces* seguidas y vuelve aquí.");
             }else{
                 title.setText(ui.marked("Ahora,\n*el código*",BLUE));
-                why.setText("Parte 2 de 2. Tu teléfono te da 6 números y tú se los pasas a la app.");
+                why.setText("Parte "+(2+before)+" de "+(2+before)+". Tu teléfono te da 6 números y tú se los pasas a la app.");
                 if(xiaomi)step("Toca *Abrir ajustes* y enciende *Depuración USB* y *Depuración USB (Ajustes de seguridad)*.");
                 if(oppo)option("Si ni así sale, sigue.");
                 step((xiaomi?"Ahí mismo entra":oppo?"Más arriba, entra":"Toca *Abrir ajustes*, entra")+" a *Depuración inalámbrica* y enciéndela. Si pregunta por tu red, marca *Permitir siempre en esta red*.");
@@ -71,7 +89,9 @@ public final class PairActivity extends Screen {
                 step("Baja las notificaciones y escríbelos en la de *Vincular Llama llama*.");
             }
         }
-        strip(state,part==3?"":new Config(this).linked() || LineAccess.restoring()?LineAccess.status
+        strip(state,part==3?"":part==4?blocker==AutoBlocker.State.ON?"El bloqueador está encendido."
+                        :blocker==AutoBlocker.State.BACK_SOON?"El bloqueador está apagado. Falta «Activar automáticamente».":""
+                :linked || LineAccess.restoring()?LineAccess.status
                 :part==2 && !wifi()?"Conéctate a una red Wi-Fi antes de seguir.":"");
     }
     /** Without it, these phones refuse every permission the app asks for. Many hide it unless they are in English. */
@@ -106,6 +126,10 @@ public final class PairActivity extends Screen {
     }
     private void open(){
         if(shown==3){go(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));return;}
+        if(shown==4){
+            try{startActivity(AutoBlocker.page());}catch(RuntimeException elsewhere){go(new Intent(Settings.ACTION_SECURITY_SETTINGS));}
+            return;
+        }
         if(!developer()){go(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS));return;}
         if(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},44);return;

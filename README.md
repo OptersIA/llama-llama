@@ -67,6 +67,7 @@ En nuestro equipo no venía, por eso la desarrollamos.
 Lo que **no** se ha probado:
 
 - Ningún otro teléfono real. Samsung, Motorola, Honor, OnePlus, OPPO, realme, Pixel y otros Xiaomi están sin probar, y cada marca cambia Android a su manera.
+- En un Samsung Galaxy A17 con One UI 9, el Bloqueador automático apagaba la Depuración inalámbrica y [hubo que apagarlo](#en-samsung). Falta confirmar que filtre una llamada real.
 - En un OnePlus 12 [no se pudo vincular](https://github.com/OptersIA/llama-llama/issues/1) con la 1.7.0. La 1.8.0 ya dice qué opción encender; falta confirmar que funcione.
 - Lo nuevo de la 1.8.0, que escuche una sola vez, con una llamada real: se revisó con llamadas simuladas.
 - Los primeros pasos actuales de principio a fin en un teléfono recién configurado.
@@ -77,7 +78,7 @@ Lo que **no** se ha probado:
 
 ## Instalar
 
-1. Descarga el archivo `.apk` de la [última versión](https://github.com/OptersIA/llama-llama/releases) y ábrelo. Android pedirá permiso para instalar apps de esa fuente.
+1. Descarga el archivo `.apk` de la [última versión](https://github.com/OptersIA/llama-llama/releases) y ábrelo. Android pedirá permiso para instalar apps de esa fuente. En Samsung, [apaga antes el Bloqueador automático](#en-samsung).
 2. Toca **Empezar**. La app te lleva por tres pasos:
    - **Permisos:** contactos, teléfono, micrófono y notificaciones.
    - **Vincular con tu teléfono:** usa la Depuración inalámbrica de las Opciones para desarrolladores. Se hace una vez y necesita Wi-Fi. Si Android pregunta por tu red, marca "Permitir siempre en esta red". En Xiaomi también hace falta "Depuración USB (Ajustes de seguridad)"; en OnePlus, OPPO y realme, [una opción más](#en-oneplus-oppo-y-realme).
@@ -89,6 +90,16 @@ Para actualizar, instala la versión nueva encima. No pierdes nada.
 Si reinicias el teléfono, se reconecta sola en una red Wi-Fi con "Permitir siempre en esta red". En otra red te avisa y se reconecta cuando tocas **Reconectar**. Mientras tanto, las llamadas suenan normal.
 
 No está en Play Store: Android no da a las apps comunes el audio de las llamadas, y la forma de conseguirlo no encaja en las reglas de la tienda. Descárgala solo de este repositorio.
+
+### En Samsung
+
+Samsung trae un **Bloqueador automático** que no deja instalar apps de fuera de sus tiendas y apaga la Depuración inalámbrica. La app no funciona con él encendido.
+
+1. En Ajustes, entra a **Seguridad y privacidad** → **Bloqueador automático**. En One UI 9 está dentro de **Ajustes de seguridad adicionales**.
+2. Apaga **Activar automáticamente**. Si se queda encendido, el bloqueador [regresa solo a los 30 minutos](https://galaxystore.samsung.com/detail/com.samsung.android.rampart). No todas las versiones lo traen.
+3. Apaga el **Bloqueador automático** y déjalo así.
+
+Es una protección contra apps y comandos desconocidos. Mientras esté apagada, instala solo lo que conozcas. Si la vuelves a encender, la app te avisa que se cortó la conexión.
 
 ### En OnePlus, OPPO y realme
 

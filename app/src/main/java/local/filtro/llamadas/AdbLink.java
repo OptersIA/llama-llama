@@ -29,6 +29,7 @@ final class AdbLink {
     /** Android would ask about this Wi-Fi, and that question only comes up when the owner asks for it. */
     static final String NEEDS_YOU="Hay que reconectar con tu teléfono";
     static final String NOT_ALLOWED="Faltó tu permiso para esta red. Toca Reconectar para verlo otra vez";
+    static final String BLOCKED="El Bloqueador automático de Samsung está encendido y corta la conexión. Toca Reconectar y te digo cómo apagarlo";
     private static final String CUT="Se cortó la conexión con tu teléfono. Inténtalo otra vez";
     private static final String HOST="127.0.0.1",LOG="/data/local/tmp/filtro-llamadas.log";
     private static final long ANSWER_MS=60_000,SURVIVAL_MS=8_000;
@@ -45,7 +46,7 @@ final class AdbLink {
     /** Whether reconnecting now makes Android ask about this Wi-Fi. */
     static boolean willAsk(Context app){return !wirelessOn(app) && canSwitch(app) && KnownWifi.connected(app) && !KnownWifi.allowed(app);}
     /** Whether the helper can be brought back without a question from Android. */
-    static boolean quietly(Context app){return wirelessOn(app) || canSwitch(app) && KnownWifi.allowed(app);}
+    static boolean quietly(Context app){return !AutoBlocker.on(app) && (wirelessOn(app) || canSwitch(app) && KnownWifi.allowed(app));}
     /** Android's question covers the app: once the owner is back, the answer shows at once or not at all. */
     static void ownerBack(){back=SystemClock.elapsedRealtime();}
 
@@ -110,6 +111,7 @@ final class AdbLink {
             boolean stays=Build.VERSION.SDK_INT<36 && wirelessOn(app);
             giveBack(app,config);
             if(NOT_FOUND.equals(problem) && stays)problem=CUT;
+            else if(NOT_FOUND.equals(problem) && AutoBlocker.on(app))problem=BLOCKED; // Says nothing about this Wi-Fi.
             else if(NOT_FOUND.equals(problem)){
                 KnownWifi.remember(app,false);problem=mayAsk?NOT_ALLOWED:NEEDS_YOU;
                 config.borrowed(true); // The question may still be there, and its answer turns it on again.

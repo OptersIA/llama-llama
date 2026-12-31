@@ -64,7 +64,7 @@ final class LineAccess {
             main.post(()->{
                 knocking=false;
                 if(line!=null || attached!=null || there)return;
-                if(!restoring){status=new Config(app).linked()?AdbLink.NEEDS_YOU:idleStatus();refresh();}
+                if(!restoring){status=!new Config(app).linked()?idleStatus():AutoBlocker.on(app)?AdbLink.BLOCKED:AdbLink.NEEDS_YOU;refresh();}
                 nobody.run();
             });
         });
@@ -192,7 +192,7 @@ final class LineAccess {
                         +"\nSistema: Android "+android.os.Build.VERSION.RELEASE+" (SDK "+android.os.Build.VERSION.SDK_INT+")"
                         +"\nProcesador: "+soc+"\n"+missing;
             }
-            final String out=info;
+            final String out=info+AutoBlocker.told(app);
             main.post(()->done.accept(out));
         },"line-diagnostics").start();
     }
