@@ -69,7 +69,7 @@ Lo que **no** se ha probado:
 - Ningún otro teléfono real. Samsung, Motorola, Honor, OnePlus, OPPO, realme, Pixel y otros Xiaomi están sin probar, y cada marca cambia Android a su manera.
 - En un Samsung Galaxy A17 con One UI 9, el Bloqueador automático apagaba la Depuración inalámbrica y [hubo que apagarlo](#en-samsung). Falta confirmar que filtre una llamada real.
 - En un OnePlus 12 [no se pudo vincular](https://github.com/OptersIA/llama-llama/issues/1) con la 1.7.0. La 1.8.0 ya dice qué opción encender; falta confirmar que funcione.
-- Lo nuevo de la 1.8.0, que escuche una sola vez, con una llamada real: se revisó con llamadas simuladas.
+- Con una llamada real, lo nuevo de la 1.8.0 (que escuche una sola vez) y de la 1.8.3 (que note si se cortó la conexión): se revisó con llamadas simuladas.
 - Los primeros pasos actuales de principio a fin en un teléfono recién configurado.
 - El simulador no trae voz real en la llamada: ahí se revisó que conteste, calle y suene, no la calidad del texto.
 - Android 13 y anteriores no son compatibles.
@@ -87,7 +87,7 @@ Lo que **no** se ha probado:
 
 Para actualizar, instala la versión nueva encima. No pierdes nada.
 
-Si reinicias el teléfono, se reconecta sola en una red Wi-Fi con "Permitir siempre en esta red". En otra red te avisa y se reconecta cuando tocas **Reconectar**. Mientras tanto, las llamadas suenan normal.
+Si reinicias el teléfono o se corta la conexión, se reconecta sola en una red Wi-Fi con "Permitir siempre en esta red". En otra red te avisa y se reconecta cuando tocas **Reconectar**. Mientras tanto, las llamadas suenan normal. Si Android tenía cerrada la app cuando se cortó, lo nota al terminar la siguiente llamada.
 
 No está en Play Store: Android no da a las apps comunes el audio de las llamadas, y la forma de conseguirlo no encaja en las reglas de la tienda. Descárgala solo de este repositorio.
 

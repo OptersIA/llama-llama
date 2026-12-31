@@ -13,7 +13,7 @@ final class LineAccess {
     static String status="Buscando el audio de llamadas";
     /** Why the helper that answered could not be used; {@link AdbLink} waits on it from its own thread. */
     static volatile String attachError="";
-    private static boolean initialized,knocking,restoring;
+    private static boolean initialized,knocking,restoring,missing;
     private static IBinder attached;
     private static IBinder.DeathRecipient death;
     private static final BindingState state=new BindingState();
@@ -62,13 +62,15 @@ final class LineAccess {
         linkWorker.execute(()->{
             boolean there=AdbLink.knock();
             main.post(()->{
-                knocking=false;
-                if(line!=null || attached!=null || there)return;
+                knocking=false;missing=line==null && attached==null && !there;
+                if(!missing)return;
                 if(!restoring){status=!new Config(app).linked()?idleStatus():AutoBlocker.on(app)?AdbLink.BLOCKED:AdbLink.NEEDS_YOU;refresh();}
                 nobody.run();
             });
         });
     }
+    /** Whether the helper is gone: it went down, or nobody answered the last time it was looked for. */
+    static boolean missing(){return missing;}
     /** For when the user has the app open: looks for the helper and starts it again if Android will not ask anything. */
     static void resume(){
         connect(()->{if(new Config(app).linked() && AdbLink.quietly(app))restore(false,why->{});});
@@ -111,6 +113,7 @@ final class LineAccess {
         line=null;unlinkDeath();state.advance(null);attached=null;
         status=why;refresh();
     }
+    private static void died(){lost("Se desconectó el audio de llamadas");missing=true;}
     private static void unlinkDeath(){
         if(death==null)return;
         try{state.binder.unlinkToDeath(death,0);}
@@ -122,15 +125,15 @@ final class LineAccess {
         if(attached==binder && (line!=null || death!=null))return;
         if(attached!=null)lost("Conectando el audio de llamadas");
         if(!binder.isBinderAlive())return;
-        attached=binder;attachError="";
+        attached=binder;attachError="";missing=false;
         long ticket=state.advance(binder);
         ILineAudio helper=ILineAudio.Stub.asInterface(binder);
         death=()->main.post(()->{
             if(!state.current(ticket,binder))return;
-            lost("Se desconectó el audio de llamadas");
+            died();
             if(new Config(app).linked())RelinkJob.schedule(app);
         });
-        try{binder.linkToDeath(death,0);}catch(RemoteException dead){death=null;lost("Se desconectó el audio de llamadas");return;}
+        try{binder.linkToDeath(death,0);}catch(RemoteException dead){death=null;died();return;}
         status="Conectando el audio de llamadas";refresh();
         new Thread(()->{
             String result;

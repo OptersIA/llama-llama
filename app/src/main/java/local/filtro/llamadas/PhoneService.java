@@ -1194,6 +1194,7 @@ public final class PhoneService extends InCallService {
         if(target!=null)release("Se cerró el servicio de llamadas",false);
         releaseWake();LineAccess.unwatch(accessUpdate);LineAccess.unwatch(overlayUpdate);
         if(current==this){current=null;CallOverlay.serviceGone(this);}
+        if(LineAccess.missing())RelinkJob.missed(getApplicationContext()); // Not before: no call is disturbed to bring the helper back.
         audioWorker.shutdown();super.onDestroy();
     }
 }
